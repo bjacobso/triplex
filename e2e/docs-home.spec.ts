@@ -130,8 +130,8 @@ test("engine showcase switches across all four capability lenses", async ({ page
 
   await validators.click();
   await expect(validators).toHaveAttribute("aria-pressed", "true");
-  await expect(showcase).toContainText("CommitValidator.make");
-  await expect(showcase).toContainText("SelfApprovalForbidden");
+  await expect(showcase).toContainText("CommitValidation.make");
+  await expect(showcase).toContainText("self_approval_forbidden");
 });
 
 test("agent-readable documentation is served as plain text", async ({ request }) => {

@@ -36,19 +36,21 @@ const lenses: readonly ShowcaseLens[] = [
     ],
     file: "query.ts",
     tag: "datalog",
-    code: `const rows = yield* db.query({
-  find: ["?agent", { count: "?grant" }],
-  where: [
-    ["?grant", ":grant/agent", "?agent"],
-    ["?grant", ":grant/scope", "prod-deploy"],
-    { not: [["?agent", ":agent/suspended", true]] },
-  ],
-  orderBy: [{ variable: "?agent", direction: "asc" }],
-  limit: 25,
-});`,
+    code: `const { results, nextCursor } = yield* triples.query(
+  {
+    find: ["?grant", "?actor", "?end"],
+    where: [
+      { pattern: ["?grant", ":grant/scope", "prod-deploy", "?tx"], valid: { to: "?end" } },
+      ["?tx", ":_tx/actor", "?actor"],
+      [">", "?end", MAR_5],
+    ],
+    orderBy: [{ variable: "?end" }],
+    limit: 25,
+  },
+  { basis: { recordedPosition: 14, validAt: MAR_5 } },
+);`,
     outputLabel: "identical output on KV · SQLite · PostgreSQL",
-    output: `rows: [{ agent: "agent:atlas", count: 2 }]
-basis: { recordedPosition: 14, validAt: "2026-03-05" }
+    output: `results: [{ "?grant": "grant:prod-deploy", "?actor": "agent:planner", "?end": 1772841600000 }]
 nextCursor: null`,
     links: [{ label: "Datalog reference →", href: "/datalog" }],
   },
@@ -66,17 +68,19 @@ nextCursor: null`,
     ],
     file: "derivation.ts",
     tag: "reconcile",
-    code: `const diff = yield* Derivation.reconcile(reviewRequired, {
-  basis: { recordedPosition: 14, validAt: MAR_5 },
-  previous: lastAcknowledgedRun,
-});
+    code: `const next = yield* Derivation.Materialization.materialize(
+  triples,
+  reviewRequired,
+  { basis: { recordedPosition: 14, validAt: MAR_5 } },
+);
+const diff = Derivation.reconcile(previous, next);
 // diff.added / diff.removed / diff.changed carry source provenance
-// diff.nextTemporalBoundary schedules the next expiry wakeup`,
+// next.nextTemporalBoundary schedules the next expiry wakeup`,
     outputLabel: "reconciliation diff + temporal wakeup",
-    output: `added:   [{ candidateId: "cand_9c4e...", entity: "agent:atlas" }]
-removed: []
-changed: []
-nextTemporalBoundary: "2026-03-07T00:00:00.000Z"`,
+    output: `diff.added:   [{ candidateId: "cand_9c4e...", entity: "agent:atlas" }]
+diff.removed: []
+diff.changed: []
+next.nextTemporalBoundary: "2026-03-07T00:00:00.000Z"`,
     links: [
       { label: "Derivations →", href: "/derivations" },
       { label: "Durable runner →", href: "/runner" },
@@ -96,17 +100,18 @@ nextTemporalBoundary: "2026-03-07T00:00:00.000Z"`,
     ],
     file: "sensitive.ts",
     tag: "aes-256-gcm",
-    code: `const TaxId = Attribute.text(":worker/tax-id").sensitive();
+    code: `const taxId = Attribute.sensitive(Attribute.text(":worker/tax-id"));
 
-// Blind equality succeeds using the keyed blind index:
-const match = yield* db.query({
-  where: [["?w", ":worker/tax-id", blindToken]],
+// Equality routes through the blind index; plaintext never reaches storage.
+const { results } = yield* triples.queryAll({
+  find: ["?w"],
+  where: [["?w", ":worker/tax-id", "123-45-6789"]],
 });
-// Range queries fail during planning — never silently scan ciphertext:
+// Range predicates fail at plan time — never silently scan ciphertext:
 // where: [["?w", ":worker/tax-id", "?v"], [">", "?v", "0"]] -> SensitiveQueryError`,
     outputLabel: "storage & plaintext boundary",
     output: `on disk:   { ciphertext: "gcm:v1:...", blindIndex: "hmac:7f2a..." }
-db.get():  SealedValue (plaintext requires explicit Sensitive.open)
+triples.entity(): SealedValue (plaintext requires explicit Sensitive.open)
 range op:  SensitiveQueryError (rejected at query plan time)`,
     links: [{ label: "Sensitive values →", href: "/sensitive-values" }],
   },
@@ -124,20 +129,19 @@ range op:  SensitiveQueryError (rejected at query plan time)`,
     ],
     file: "validator.ts",
     tag: "commit-boundary",
-    code: `const NoSelfApproval = CommitValidator.make("no-self-approval", ({
-  actor,
-  after,
-}) =>
+    code: `const noSelfApproval = CommitValidation.make("no-self-approval", (commit) =>
   Effect.gen(function* () {
-    const approved = yield* after.query(approvedByActor(actor));
-    if (approved.length > 0) {
-      return yield* CommitValidator.reject("SelfApprovalForbidden");
-    }
+    const { results } = yield* commit.after.query(
+      approvedByActor(commit.transaction.actor),
+    );
+    return results.length > 0
+      ? [{ code: "self_approval_forbidden", message: "Actor cannot self-approve" }]
+      : [];
   }),
 );`,
     outputLabel: "atomic transaction guard",
     output: `release:  "policy-v2#3f1e9c..." (SHA-256 ContentId)
-status:   rejected ("SelfApprovalForbidden") — 0 triples committed
+status:   rejected ("self_approval_forbidden") — 0 triples committed
 receipt:  optional durable rejection record persisted`,
     links: [
       { label: "Commit validators →", href: "/commit-validators" },
