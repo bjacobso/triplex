@@ -2,7 +2,7 @@
 layout: home
 title: Triplex · The database that remembers why
 titleTemplate: false
-description: An embedded fact database for TypeScript back-office systems. Every write records who made it, which versioned rules governed it, and when it was true.
+description: An embedded bitemporal fact and knowledge engine for TypeScript and Effect. Two clocks, content-addressed rules, backend-independent Datalog, cryptographic provenance, and blind-indexed sensitive values in one store.
 sidebar: false
 aside: false
 pageClass: triplex-index
@@ -12,72 +12,95 @@ pageClass: triplex-index
 
 <header class="th-hero" aria-labelledby="hero-title">
 <div class="th-hero__copy">
-<p class="th-eyebrow">Triplex <span>· embedded fact database · pre-1.0</span></p>
+<p class="th-eyebrow">Triplex <span>· embedded bitemporal knowledge engine · pre-1.0</span></p>
 <h1 id="hero-title">The database that remembers why.</h1>
-<p class="th-sub">Facts change. Rules change. Your record of what happened shouldn’t.</p>
-<p class="th-lead">Triplex is a bitemporal fact database that keeps facts, time, and versioned rules together in your TypeScript process. Every write records <strong>who acted</strong>, <strong>which rules applied</strong>, and <strong>when it was true</strong>. Audit questions and open work become queries instead of investigations.</p>
+<p class="th-sub">Two clocks. Content-addressed rules. Backend-independent Datalog. Cryptographic provenance.</p>
+<p class="th-lead">Most databases overwrite the past and scatter the rules that produced the present. Triplex embeds a bitemporal fact engine inside your TypeScript process: every write pins <strong>who acted</strong>, <strong>which immutable rules governed it</strong>, and <strong>when it was true</strong>—so time-travel reads, Datalog reasoning, reconciled derivations, blind-indexed secrets, and full “why” explanations all live in one store, from browser memory and SQLite to PostgreSQL.</p>
 <div class="th-actions">
 <a class="th-button th-button--primary" href="/getting-started">Get started</a>
-<a class="th-button" href="#one-scenario">See the whole stack ↓</a>
+<a class="th-button th-button--secondary" href="/playground">Try Playground</a>
+<a class="th-button" href="#walkthrough">Walkthrough ↓</a>
 </div>
 <div class="th-install">
 
 <div class="language-sh vp-adaptive-theme"><pre><code>npm install @triplex-build/triplex effect</code></pre></div>
 
 </div>
-<p class="th-hero__note">Effect 4 required · MIT licensed · In-memory and SQLite supported · PostgreSQL is a production candidate · <a href="/current-state">Current state</a></p>
+<p class="th-hero__note">Effect 4 required · MIT · KV &amp; SQLite supported · PostgreSQL production candidate · <a href="/current-state">Current state</a></p>
 </div>
 <div class="th-hero__side">
-<DecisionTrace />
+<BitemporalPlane />
 </div>
 </header>
 
 <aside class="th-agents" aria-labelledby="for-agents">
+<div class="th-agents__col">
 <h2 id="for-agents">Reading this as a coding agent?</h2>
-<p>Start with the <a href="/agents">Modeling guide for agents</a>. Get the index at <a href="/llms.txt">/llms.txt</a>, every guide at <a href="/llms-full.txt">/llms-full.txt</a>, or append <code>.md</code> to any page URL. The <a href="/tools">CLI</a> prints JSON.</p>
+<p>Start with the <a href="/agents">Modeling guide for agents</a>. Fetch the index at <a href="/llms.txt">/llms.txt</a>, every guide at <a href="/llms-full.txt">/llms-full.txt</a>, or append <code>.md</code> to any page URL. Connect via the <a href="/mcp">MCP server</a> or run the JSON-first <a href="/tools">CLI</a>.</p>
+</div>
+<div class="th-agents__col th-agents__col--tools">
+<p class="th-agents__kicker">Interactive tools</p>
+<p>Run live queries in the in-browser <a href="/playground">Playground</a>, or inspect facts, releases, and derivations in the <a href="/explorer">Data explorer</a>.</p>
+</div>
 </aside>
 
 <section class="th-statement" aria-labelledby="the-problem">
-<p class="th-statement__big">“Why?” is the most expensive question a back-office system gets asked.</p>
-<p>An auditor asks: <em>was Maria trained for the Harbor site on the day she started there?</em> In a typical stack, the evidence is spread across systems that never shared an identity model or a clock.</p>
-<p>The training row was corrected in place. The placement rules have changed since. The audit log knows who acted, but not what they saw. The job queue can’t say whether a task should have existed.</p>
-<h2 id="the-problem" class="th-statement__question">What if the answer were a query?</h2>
+<p class="th-statement__big">State without memory is guesswork.</p>
+<p>Whether you are building an AI agent’s world model, a policy engine, a financial ledger, or a regulated workflow, mutating rows in place erases what the system believed when it acted.</p>
+<p>The policy changed last Tuesday. The audit log knows who called the endpoint, but not the facts they saw or the release that governed them. The job queue can’t say whether a task should still exist or when it should reopen.</p>
+<h2 id="the-problem" class="th-statement__question">What if facts, time, rules, and derivations shared one store?</h2>
 </section>
 
-<section class="th-row" aria-labelledby="one-store">
+<section class="th-row" aria-labelledby="primitives">
 <div class="th-row__head">
 <p class="th-row__num">01</p>
-<h2 id="one-store">One store, one identity model, one clock.</h2>
+<h2 id="primitives">One engine, five composable primitives.</h2>
 </div>
 <div class="th-row__body">
-<p>Each system holds part of the answer, and each one has lost something along the way.</p>
+<p>Conventional stacks split truth, policy, history, work, and secrets across five systems that never share a transaction or a clock.</p>
 <div class="th-table">
 
-| Where the evidence usually lives | What it can no longer tell you                                          |
-| -------------------------------- | ----------------------------------------------------------------------- |
-| Application database             | The training row was corrected in place, so the original belief is gone |
-| Config service or repository     | The placement rules have changed since. Which version applied?          |
-| Audit log                        | Who acted, but not the facts they saw or the rules they were held to    |
-| Job queue                        | Whether a training task should have existed, and when it should reopen  |
+| Where conventional stacks split it | What gets lost along the way                                       |
+| ---------------------------------- | ------------------------------------------------------------------ |
+| Application tables                 | Overwrites destroy the original belief when a fact is corrected    |
+| Config flags or repo files         | Rules drift without a content-addressed release pinned to writes   |
+| Audit logs                         | Records who acted, never the exact facts or rules visible at once  |
+| Event handlers &amp; job queues    | Tasks drift out of sync when late corrections or expiries arrive   |
+| Ad-hoc encryption                  | Plaintext leaks into logs or breaks exact-match queries altogether |
 
 </div>
-<p>Triplex keeps facts, versioned rules, the causal journal, and derived work in one store. The auditor’s question becomes a query.</p>
+<p>Triplex composes five primitives over one transactional fact store, one identity model, and one temporal basis.</p>
 <dl class="th-primitives">
-<div><dt>t₁ / t₂</dt><dd><a href="#what-did-we-know">Two clocks.</a> What was true, and what you knew when.</dd></div>
-<div><dt>#</dt><dd><a href="#which-rules">Pinned rules.</a> The release behind every decision.</dd></div>
-<div><dt>=&gt;</dt><dd><a href="#work-is-a-query">Derived work.</a> What should happen next.</dd></div>
+<div><dt>t₁ / t₂</dt><dd><a href="#walkthrough">Two clocks.</a> Independent valid time and recorded time on every fact, with exact-cut <code>db.asOf</code> views.</dd></div>
+<div><dt>#</dt><dd><a href="#engine">Content-addressed releases.</a> SHA-256 <code>ContentId</code> ontology and rules pinned to every command receipt, plus atomic commit validators.</dd></div>
+<div><dt>?-</dt><dd><a href="#engine">Backend-independent Datalog.</a> Joins, negation, disjunction, aggregates, keyset pagination, and bounded recursion with typed preflight.</dd></div>
+<div><dt>=&gt;</dt><dd><a href="#engine">Reconciled derivations &amp; wakeups.</a> Stable candidate IDs, <code>added</code>/<code>removed</code>/<code>changed</code> diffs, <code>nextTemporalBoundary</code> wakeups, and hypothetical previews.</dd></div>
+<div><dt>aead</dt><dd><a href="/sensitive-values">Blind-indexed sensitive values.</a> AES-256-GCM encryption before storage, blind equality in Datalog, and plan-time <code>SensitiveQueryError</code> guards.</dd></div>
 </dl>
 </div>
 </section>
 
-<section class="th-row" aria-labelledby="one-scenario">
+<section class="th-row" aria-labelledby="engine">
 <div class="th-row__head">
 <p class="th-row__num">02</p>
-<h2 id="one-scenario">From schema to an answer you can explain.</h2>
+<h2 id="engine">Inside the engine.</h2>
 </div>
 <div class="th-row__body">
-<p>Start with the <a href="/database">Database client</a>: declare a schema, publish it, and handle each action as one command. Every TypeScript block below comes from the <a href="https://github.com/bjacobso/triplex/blob/main/docs/snippets/home/client.ts">same checked, executable file</a>. CI runs it to verify receipts, typed reads, historical state, and attribution.</p>
-<p class="th-story"><strong>The story.</strong> Dana records Maria under release <code>workers-v1</code>. An auditor later corrects her name. Today’s read shows the correction; a view at Dana’s receipt still shows what Dana recorded, with the actor and rules that explain it.</p>
+<p>Every layer speaks the same bitemporal basis and content-addressed identity model. Inspect four core capabilities shipped on <code>main</code> today.</p>
+</div>
+<div class="th-row__wide">
+<EngineShowcase />
+</div>
+</section>
+
+<section class="th-row" aria-labelledby="walkthrough">
+<div class="th-row__head">
+<p class="th-row__num">03</p>
+<h2 id="walkthrough">One checked program, from ontology to provenance.</h2>
+</div>
+<div class="th-row__body">
+<p>Start with the <a href="/database">Database client</a>: declare a schema, publish an immutable release, and handle each action as one attributed command. Every TypeScript block below comes from the <a href="https://github.com/bjacobso/triplex/blob/main/docs/snippets/home/client.ts">same checked, executable file</a>—compiled and run in CI to verify receipts, typed reads, historical state, and attribution.</p>
+<p class="th-story"><strong>The scenario.</strong> Dana records Maria under release <code>workers-v1</code>. An auditor later corrects her name. Today’s read returns the correction; a view at Dana’s receipt still returns what Dana recorded, with the actor and pinned release that explain it.</p>
 <p>For durable SQLite, add <code>@effect/sql-sqlite-node</code> to the install line. Follow <a href="/getting-started">Getting started</a> for a complete first program.</p>
 </div>
 </section>
@@ -180,119 +203,96 @@ pageClass: triplex-index
 
 </div>
 
-<section class="th-row" aria-labelledby="work-is-a-query">
-<div class="th-row__head">
-<p class="th-row__num">03</p>
-<h2 id="work-is-a-query">Stop enqueuing obligations. Reconcile them.</h2>
-</div>
-<div class="th-row__body">
-<p>Most back-office bugs come down to a task that should exist but doesn’t, or one that exists but shouldn’t. Event handlers create work one step at a time and drift out of sync with the data.</p>
-<p class="th-row__after">A derivation states what should be true. Reconciliation reports the difference.</p>
-</div>
-<div class="th-row__wide">
-<div class="th-table th-table--compare">
-
-|                   | Event handlers that enqueue tasks       | Triplex derivations                                                |
-| ----------------- | --------------------------------------- | ------------------------------------------------------------------ |
-| Source of truth   | Whatever each handler remembered to do  | A Datalog query over facts, pinned to a release                    |
-| Late corrections  | Missed unless someone re-runs a handler | Appear on the next evaluation, even for past dates                 |
-| Expiring evidence | A separate cron job per rule            | `nextTemporalBoundary` says exactly when to re-evaluate            |
-| Duplicates        | Hand-built idempotency                  | Stable, content-addressed candidate IDs                            |
-| Explanation       | Log lines                               | Each candidate carries its source facts and assertion transactions |
-| Change            | Diff it yourself                        | `Derivation.reconcile` returns `added`, `removed`, and `changed`   |
-
-</div>
-<div class="th-facts th-facts--three">
-<article><h3>Triplex owns</h3><p>Facts, history, and the temporal read basis. Atomic transactions, command receipts, and the ordered journal. Release identity and constraint enforcement. Derivation candidates, provenance, and reconciliation diffs. Consumer checkpoints and wake-up boundaries.</p></article>
-<article><h3>Your application owns</h3><p>Domain vocabulary and entity IDs. Authentication, authorization, and HTTP handlers. What a release contains and when <code>live</code> moves. What each reconciliation diff means: a ticket, an email, a workflow. Timer delivery and retries.</p></article>
-<article><h3>See it end to end</h3><p>The <a href="https://github.com/bjacobso/triplex/tree/main/examples/compliance-host">compliance host example</a> adds durable task occurrences, a journal consumer with a checkpoint, a hypothetical preview, and a scheduler that reopens work at expiry. Read <a href="/host-integration">Host integration</a> for the full boundary.</p></article>
-</div>
-</div>
-</section>
-
-<section class="th-row" aria-labelledby="modeling">
+<section class="th-row" aria-labelledby="runtimes">
 <div class="th-row__head">
 <p class="th-row__num">04</p>
-<h2 id="modeling">From a back-office domain to client commands.</h2>
+<h2 id="runtimes">Embedded everywhere.</h2>
 </div>
 <div class="th-row__body">
-<p>Most back-office systems are built from the same parts. This is where each part goes, and where it shows up in Maria’s story.</p>
-<p><a class="th-more" href="/agents">Read the full modeling guide →</a></p>
-</div>
-<div class="th-row__wide">
-<div class="th-table">
-
-| In your domain                          | In Triplex                                                      | In the example or guide                                       |
-| --------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| Things: workers, sites, cases, accounts | Declare an `EntityType`; create with `tx.create`                | `Worker`, `worker:maria`                                      |
-| Properties and relationships            | Typed `Attribute` keys and `Attribute.ref`                      | `:worker/name`                                                |
-| Schemas, policies, forms                | Publish a release; acquire `Database.layer`                     | `workers-v1`                                                  |
-| User and system actions                 | One `db.command` per action, with actor and stable command ID   | Dana’s create command and receipt                             |
-| Evidence that starts or expires         | `validFrom` and `validTo` on builder writes                     | Maria’s facts start on March 2                                |
-| Corrections and changes from a date     | `tx.correct`, `tx.replace`, or `tx.end` inside a command        | The auditor’s name correction                                 |
-| Current state and lists                 | `db.get`, `db.list`, and Schema-projected `db.query`            | Step 04, Read                                                 |
-| Audit questions                         | `db.asOf`, `db.receipt`, `db.history`, and `why.why`            | Steps 05–06                                                   |
-| Obligations and to-dos                  | A `Derivation` over `Triples`, with an explicit release         | [Modeling guide](/agents#_4-model-obligations-as-derivations) |
-| Tickets, notifications, SLAs            | Host code driven by reconciliation diffs and wake-up boundaries | [Host integration](/host-integration)                         |
-
-</div>
-</div>
-</section>
-
-<section class="th-row" aria-labelledby="runs-where">
-<div class="th-row__head">
-<p class="th-row__num">05</p>
-<h2 id="runs-where">A library, not another server.</h2>
-</div>
-<div class="th-row__body">
-<p>Triplex runs inside your process as Effect layers. Switching storage changes the layer you provide, as in <a href="#runtime">step 06</a>, and the rest of the program stays the same.</p>
-<p>On PostgreSQL, Triplex can share your application’s transaction, so your own rows, Triplex facts, the journal, and an outbox row commit or roll back together.</p>
+<p>Triplex is a library, not another server to operate. It runs inside your process as Effect 4 layers—switching storage changes the layer you provide, as in <a href="#runtime">step 06</a>, and the rest of your program stays identical.</p>
+<p>On PostgreSQL, Triplex supports standalone pools, database-scoped pools, or an ambient host-owned <code>SqlClient</code>—so your own tables, Triplex facts, the causal journal, and outbox rows commit or roll back inside one Effect SQL transaction.</p>
 <ul class="th-checklist" aria-label="Storage runtimes and their status">
 <li><span><strong>In-memory KV</strong><small><code>@triplex-build/triplex</code> · tests, browser, edge</small></span><em class="is-supported">Supported</em></li>
-<li><span><strong>SQLite</strong><small><code>@triplex-build/triplex/sqlite</code> · durable baseline</small></span><em class="is-supported">Supported</em></li>
-<li><span><strong>PostgreSQL</strong><small><code>@triplex-build/triplex/postgres</code></small></span><em class="is-candidate">Pre-1.0 production candidate</em></li>
-<li class="is-experimental"><span><strong>Cloudflare Durable Objects</strong><small><code>@triplex-build/triplex/cloudflare</code></small></span><em>Experimental</em></li>
-<li class="is-experimental"><span><strong>FoundationDB</strong><small><code>@triplex-build/triplex/foundationdb</code></small></span><em>Experimental</em></li>
+<li><span><strong>SQLite</strong><small><code>@triplex-build/triplex/sqlite</code> · durable local persistence</small></span><em class="is-supported">Supported</em></li>
+<li><span><strong>PostgreSQL</strong><small><code>@triplex-build/triplex/postgres</code> · standalone, scoped, or ambient transaction</small></span><em class="is-candidate">Pre-1.0 production candidate</em></li>
+<li class="is-experimental"><span><strong>Cloudflare Durable Objects</strong><small><code>@triplex-build/triplex/cloudflare</code></small></span><em>Experimental · frozen</em></li>
+<li class="is-experimental"><span><strong>FoundationDB</strong><small><code>@triplex-build/triplex/foundationdb</code></small></span><em>Experimental · frozen</em></li>
 </ul>
-<p>Want to build on another storage engine? Explore the <a href="/backends">backend blueprints</a>: working SQLite, experimental FoundationDB, and proposed Datomic and XTDB adapters. Each maps storage primitives to the Triplex contract and identifies what still needs to be built.</p>
-<p>Also in the box: a JSON-first <a href="/tools">CLI</a> for agents, a browser <a href="/explorer">data explorer</a>, a <a href="/http-api">configuration-derived HTTP API</a> with OpenAPI, and an in-browser <a href="/playground">playground</a>.</p>
+<p>Building on another storage engine? Read the <a href="/backends">backend blueprints</a>. Out of the box, Triplex also ships a JSON-first <a href="/tools">CLI</a>, an <a href="/mcp">MCP server</a>, a configuration-derived <a href="/http-api">OpenAPI HTTP API</a>, a browser <a href="/explorer">data explorer</a>, and an in-browser <a href="/playground">playground</a>.</p>
 </div>
 </section>
 
 <section class="th-row" aria-labelledby="fit">
 <div class="th-row__head">
-<p class="th-row__num">06</p>
-<h2 id="fit">When to use Triplex, and when not to.</h2>
+<p class="th-row__num">05</p>
+<h2 id="fit">Where Triplex fits—and where it doesn’t.</h2>
 </div>
 <div class="th-row__body">
 <div class="th-columns">
 <div class="th-list th-list--yes">
 <h3>A good fit</h3>
 <ul>
-<li>Compliance and onboarding, eligibility and entitlements, policy engines, case management, and back-office workflows.</li>
-<li>Any domain where “as of when?” and “under which rules?” come up regularly.</li>
-<li>Agent-driven systems that need a durable world model with an attributed record of every change.</li>
+<li><strong>AI agent world models &amp; memory</strong> that need attributed facts, exact replay cuts, and auditable provenance.</li>
+<li><strong>Policy, entitlement, and access engines</strong> where versioned rules and “as of when?” decisions matter.</li>
+<li><strong>Regulated operations &amp; compliance</strong> with retroactive corrections, expiring evidence, and reconciled obligations.</li>
+<li><strong>Temporal state machines</strong> where derived work must open, satisfy, and reopen cleanly over time.</li>
 </ul>
 </div>
 <div class="th-list th-list--no">
 <h3>Not a fit</h3>
 <ul>
-<li>High-volume telemetry, blob storage, caches, and queues.</li>
-<li>Workloads that only need a relational table and never ask about history or provenance.</li>
-<li>Replacing every table. Triplex is a system of record for facts.</li>
+<li>High-volume telemetry, logs, blob storage, caches, and message queues.</li>
+<li>Plain CRUD workloads that only need relational tables and never ask about history or provenance.</li>
+<li>Replacing every table in your stack. Triplex is a system of record for facts, rules, and explanations.</li>
 </ul>
 </div>
 </div>
 </div>
 <div class="th-row__wide">
-<p class="th-relates">Triplex embeds in TypeScript and connects facts to versioned rules and reconciled work. Here is how it relates.</p>
-<div class="th-facts">
-<article><h3><a href="/datomic">Datomic</a></h3><p>Facts, Datalog, and historical database views.</p></article>
-<article><h3><a href="/xtdb">Current XTDB</a></h3><p>Bitemporal data through SQL and XTQL.</p></article>
-<article><h3><a href="https://worldvm.com/">WorldVM</a></h3><p>WorldVM keeps each world’s subject records in Triplex. Its runtime uses recorded state and bases to explain what it knows.</p></article>
-<article><h3>Event sourcing</h3><p>Gives you history, but you hand-write every projection.</p></article>
-<article><h3>Workflow engines</h3><p>Run durable code. Triplex decides what work should exist, and the two compose.</p></article>
+<p class="th-relates">Triplex embeds in TypeScript and connects bitemporal facts to content-addressed rules, Datalog, and reconciled derivations. Here is how it relates to neighboring systems.</p>
+<div class="th-facts th-facts--five">
+<article><h3><a href="/datomic">Datomic</a></h3><p>Immutable facts, Datalog, and historical database values—reimagined as an embedded TypeScript + Effect library.</p></article>
+<article><h3><a href="/xtdb">Current XTDB</a></h3><p>Bitemporal data through SQL and XTQL. Triplex focuses on in-process TypeScript embedding, content-addressed config, and derivations.</p></article>
+<article><h3><a href="https://worldvm.com/">WorldVM</a></h3><p>WorldVM stores each world’s subject records in Triplex and uses its recorded cuts and provenance to explain what it knows.</p></article>
+<article><h3>Event sourcing</h3><p>Preserves history, but leaves you hand-writing projections, temporal queries, and idempotent work reconciliation.</p></article>
+<article><h3>Workflow engines</h3><p>Execute durable steps reliably. Triplex decides what obligations should exist and when they reopen—the two compose cleanly.</p></article>
 </div>
+</div>
+</section>
+
+<section class="th-row" aria-labelledby="roadmap">
+<div class="th-row__head">
+<p class="th-row__num">06</p>
+<h2 id="roadmap">On the horizon.</h2>
+<p class="th-roadmap-pill">Roadmap · not yet shipped</p>
+</div>
+<div class="th-row__body">
+<p>Triplex is pre-1.0 and actively evolving. The capabilities below are designed on the <a href="/roadmap">roadmap</a> and are <strong>not yet shipped on <code>main</code></strong>.</p>
+</div>
+<div class="th-row__wide">
+<div class="th-facts th-facts--roadmap">
+<article>
+<p class="th-card-badge">Roadmap · not yet shipped</p>
+<h3>Copy-on-write agent branches</h3>
+<p>Fork a database at any <code>recorded_position</code> for isolated agent exploration, then verify and merge back atomically.</p>
+</article>
+<article>
+<p class="th-card-badge">Roadmap · not yet shipped</p>
+<h3>Hot/cold Parquet &amp; DuckDB tiering</h3>
+<p>Archive historical fact segments to immutable Parquet files and query hot + cold tiers transparently via federated DuckDB scans.</p>
+</article>
+<article>
+<p class="th-card-badge">Roadmap · not yet shipped</p>
+<h3>Hybrid FTS + vector Datalog</h3>
+<p>Combine exact relational joins and temporal cuts with native <code>fts</code> full-text and <code>similar</code> vector retrieval predicates inside Datalog.</p>
+</article>
+<article>
+<p class="th-card-badge">Roadmap · not yet shipped</p>
+<h3>Incremental &amp; live reactive queries</h3>
+<p>Push-based <code>watchQuery</code> streams and incremental derivation maintenance over committed transaction deltas.</p>
+</article>
+</div>
+<p><a class="th-more" href="/roadmap">Read the full roadmap →</a></p>
 </div>
 </section>
 
@@ -305,7 +305,7 @@ pageClass: triplex-index
 <p>Triplex is one thread in a family of open experiments in software that can describe, remember, coordinate, and explain itself. WorldVM is where they meet: a runtime for living domain models, built on facts that Triplex remembers.</p>
 </div>
 <ul class="th-family__grid">
-<li class="th-family__here"><div><strong>Triplex</strong><em>A memory for your world.</em><span>You are here: an embedded fact database that keeps time, rules, and provenance together.</span></div></li>
+<li class="th-family__here"><div><strong>Triplex</strong><em>A memory for your world.</em><span>You are here: an embedded bitemporal fact engine that keeps time, rules, and provenance together.</span></div></li>
 <li><a class="no-icon" href="https://forma-lang.com"><strong>Forma ↗</strong><em>Little language. Big ideas.</em><span>A typed Lisp for building domain-specific languages.</span></a></li>
 <li><a class="no-icon" href="https://schematics.run"><strong>Schematics ↗</strong><em>Every app hides a second program.</em><span>Small Effect libraries that make application rules inspectable.</span></a></li>
 <li><a class="no-icon" href="https://foldworks.dev"><strong>Foldworks ↗</strong><em>Give the machinery a face.</em><span>Outliners, data grids, forms, and diagrams for Foldkit.</span></a></li>
@@ -323,8 +323,14 @@ pageClass: triplex-index
 <a href="/datalog">Datalog →</a>
 <a href="/configuration">Typed configuration →</a>
 <a href="/derivations">Derivations →</a>
+<a href="/sensitive-values">Sensitive values →</a>
+<a href="/commit-validators">Commit validators →</a>
+<a href="/why">Explain with why →</a>
 <a href="/host-integration">Host integration →</a>
+<a href="/mcp">MCP server →</a>
+<a href="/playground">Playground →</a>
 <a href="/current-state">Current state →</a>
+<a href="/roadmap">Roadmap →</a>
 </div>
 </nav>
 

@@ -18,10 +18,10 @@ import type { DefaultTheme } from "vitepress";
 export const siteUrl = "https://triplex.build";
 
 const summary =
-  "The database that remembers why: an embedded fact database for TypeScript back-office " +
-  "systems. Every write records who made it, which versioned rules governed it, and when it was " +
-  "true, so audit questions and open work become queries. Triplex is pre-1.0; install with " +
-  "`npm install @triplex-build/triplex effect@4.1.1`.";
+  "The database that remembers why: an embedded bitemporal fact and knowledge engine for " +
+  "TypeScript and Effect. Two clocks, content-addressed rules, backend-independent Datalog, " +
+  "cryptographic provenance, and blind-indexed sensitive values in one store. Triplex is " +
+  "pre-1.0; install with `npm install @triplex-build/triplex effect`.";
 
 const keyFacts = `Triplex requires Effect 4 (\`effect@4.1.1\`; Effect 3 is not compatible), is ESM-only, and targets
 Node.js 22+ plus modern browsers and edge runtimes for the core. In-memory and SQLite storage are
