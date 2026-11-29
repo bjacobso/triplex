@@ -2,6 +2,12 @@ import { expect, test } from "@playwright/test";
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`home page in ${colorScheme} theme`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    page.on("console", (message) => {
+      if (message.type() === "error") errors.push(message.text());
+    });
+
     await page.emulateMedia({ colorScheme });
     await page.goto("/");
     await page.evaluate(() => document.fonts.ready);
@@ -39,6 +45,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(content).toContainText("db.command");
     await expect(content).toContainText("db.asOf");
     await expect(page.getByRole("tab")).toHaveCount(0);
+    expect(errors).toEqual([]);
 
     await expect(page).toHaveScreenshot(`home-${colorScheme}.png`, {
       animations: "disabled",
@@ -58,23 +65,73 @@ test("home examples remain visible on mobile without page overflow", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("decision receipt preserves its rules while switching recorded knowledge", async ({
+test("bitemporal coordinate plane updates basis, authorization, and provenance", async ({
   page,
 }) => {
   await page.goto("/");
-  const receipt = page.locator(".decision-trace");
-  const original = receipt.getByRole("button", { name: "At the decision", exact: true });
-  const corrected = receipt.getByRole("button", { name: "After the correction", exact: true });
-  await expect(original).toHaveAttribute("aria-pressed", "true");
-  await expect(receipt.locator(".decision-trace__result strong")).toHaveText("true");
-  await corrected.click();
-  await expect(corrected).toHaveAttribute("aria-pressed", "true");
-  await expect(original).toHaveAttribute("aria-pressed", "false");
-  await expect(receipt.locator(".decision-trace__result strong")).toHaveText("false");
-  await expect(receipt).toContainText("The corrected certificate starts March 5.");
-  await expect(receipt.locator(".decision-trace__fields")).toContainText("hr-2026.1");
-  await original.click();
-  await expect(receipt.locator(".decision-trace__result strong")).toHaveText("true");
+  const plane = page.locator(".bt-plane");
+  const initialCell = plane.getByRole("button", { name: /tx#1 Initial grant, valid Mar 2/ });
+  const correctedCell = plane.getByRole("button", {
+    name: /tx#2 Retroactive fix, valid Mar 2/,
+  });
+  const revokedCell = plane.getByRole("button", {
+    name: /tx#3 Early revocation, valid Mar 8/,
+  });
+
+  await expect(initialCell).toHaveAttribute("aria-pressed", "true");
+  await expect(plane.locator(".bt-plane__result strong")).toHaveText("true");
+  await expect(plane.locator(".bt-plane__basis")).toContainText(
+    'db.asOf({ recordedPosition: 1, validAt: "2026-03-02" })',
+  );
+  await expect(plane.locator(".bt-plane__why")).toContainText("agent:planner");
+  await expect(plane.locator(".bt-plane__why")).toContainText("policy-v1#8a4c");
+
+  await correctedCell.click();
+  await expect(correctedCell).toHaveAttribute("aria-pressed", "true");
+  await expect(initialCell).toHaveAttribute("aria-pressed", "false");
+  await expect(plane.locator(".bt-plane__result strong")).toHaveText("false");
+  await expect(plane.locator(".bt-plane__basis")).toContainText(
+    'db.asOf({ recordedPosition: 2, validAt: "2026-03-02" })',
+  );
+  await expect(plane.locator(".bt-plane__why")).toContainText("user:auditor");
+
+  await revokedCell.click();
+  await expect(revokedCell).toHaveAttribute("aria-pressed", "true");
+  await expect(plane.locator(".bt-plane__result strong")).toHaveText("false");
+  await expect(plane.locator(".bt-plane__basis")).toContainText(
+    'db.asOf({ recordedPosition: 3, validAt: "2026-03-08" })',
+  );
+  await expect(plane.locator(".bt-plane__why")).toContainText("ops:revoke");
+  await expect(plane.locator(".bt-plane__why")).toContainText("policy-v2#3f1e");
+});
+
+test("engine showcase switches across all four capability lenses", async ({ page }) => {
+  await page.goto("/");
+  const showcase = page.locator(".engine-showcase");
+
+  const datalog = showcase.getByRole("button", { name: "Datalog", exact: true });
+  const derivations = showcase.getByRole("button", { name: "Derivations", exact: true });
+  const sealed = showcase.getByRole("button", { name: "Sealed values", exact: true });
+  const validators = showcase.getByRole("button", { name: "Rules & validators", exact: true });
+
+  await expect(datalog).toHaveAttribute("aria-pressed", "true");
+  await expect(showcase).toContainText("One Datalog engine across KV, SQLite, and PostgreSQL.");
+
+  await derivations.click();
+  await expect(derivations).toHaveAttribute("aria-pressed", "true");
+  await expect(datalog).toHaveAttribute("aria-pressed", "false");
+  await expect(showcase).toContainText("Derivation.reconcile");
+  await expect(showcase).toContainText("nextTemporalBoundary");
+
+  await sealed.click();
+  await expect(sealed).toHaveAttribute("aria-pressed", "true");
+  await expect(showcase).toContainText("Attribute.sensitive");
+  await expect(showcase).toContainText("SensitiveQueryError");
+
+  await validators.click();
+  await expect(validators).toHaveAttribute("aria-pressed", "true");
+  await expect(showcase).toContainText("CommitValidation.make");
+  await expect(showcase).toContainText("self_approval_forbidden");
 });
 
 test("agent-readable documentation is served as plain text", async ({ request }) => {
