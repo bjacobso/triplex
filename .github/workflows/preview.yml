@@ -52,7 +52,7 @@ jobs:
         run: pnpm exec alchemy destroy --stage "$STAGE" --yes --no-input
       - name: Update preview comment
         if: steps.credentials.outputs.available == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const marker = '<!-- triplex-docs-preview -->';
