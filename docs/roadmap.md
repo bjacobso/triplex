@@ -21,6 +21,13 @@ receipts are atomically unique and durable consumer checkpoints are available th
 ambient host-owned `SqlClient` or validated database-scoped pool are also delivered; relational
 host rows, Triplex facts/journal, and outbox writes can share one Effect SQL transaction.
 
+## Proposed work on historical reads and simulation
+
+The [pinned worlds RFC](./rfcs/worlds.md) proposes sharing a consistent view of facts,
+valid time and configuration across historical reads, hypothetical changes and transaction
+planning. Its [acceptance matrix](./rfcs/worlds-acceptance.md) starts with tests against
+existing APIs before proposing changes to the backend contract.
+
 ## Backend and API policy
 
 New surface targets in-memory KV, SQLite and PostgreSQL. KV and SQLite are supported;
