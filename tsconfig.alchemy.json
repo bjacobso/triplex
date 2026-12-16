@@ -7,5 +7,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["alchemy.run.ts"]
+  "include": ["infra/docs/alchemy.run.ts"]
 }

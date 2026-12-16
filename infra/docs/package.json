@@ -1,0 +1,13 @@
+{
+  "name": "@triplex-internal/docs-deploy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "catalog:deployment",
+    "@effect/platform-node": "catalog:deployment",
+    "@effect/sql-pg": "catalog:deployment",
+    "alchemy": "catalog:deployment",
+    "effect": "catalog:deployment"
+  }
+}

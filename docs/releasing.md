@@ -99,7 +99,7 @@ consumers to its corresponding `@triplex-build` package. Do not unpublish the ol
 ## Documentation deployment
 
 The VitePress site is deployed to Cloudflare as an assets-only Worker with the Effect-native
-Alchemy stack in `alchemy.run.ts`. Inspect the production infrastructure diff with `pnpm docs:plan`.
+Alchemy stack in `infra/docs/alchemy.run.ts`. Inspect the production infrastructure diff with `pnpm docs:plan`.
 Deployments run through GitHub Actions.
 
 The `prod` stage preserves <https://triplex.build> and
@@ -135,10 +135,11 @@ Both workflows use the existing remote `Cloudflare.state()` store. The `triplex`
 state-store secret when a fresh runner authenticates; Secrets Store Read alone is insufficient.
 See [Cloudflare's Secrets Store permissions](https://developers.cloudflare.com/secrets-store/access-control/).
 
-Alchemy beta.84 discovers the provider through `@alchemy.run/cloudflare`. State-store maintenance
-now uses `pnpm exec alchemy state bootstrap --backend cloudflare`; the old
-`alchemy provider cloudflare bootstrap` command exits with a migration hint. Deployment commands pass `--yes`
-so CI can provision or upgrade the existing state store when required.
+Run preview, cleanup and production commands from the private `infra/docs` workspace.
+Its Alchemy beta.88 provider speaks version 9 of the shared state store. The stack builds
+the site from the repository root. For state-store maintenance use
+`pnpm -C infra/docs exec alchemy state bootstrap --backend cloudflare`. If the deployed
+version is newer than the client, update the deployment catalog before retrying.
 
 ## Verify a canary
 

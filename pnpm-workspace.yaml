@@ -1,4 +1,5 @@
 packages:
+  - "infra/docs"
   - "examples/*"
   - "packages/*"
   - "test/*"
@@ -62,6 +63,13 @@ catalog:
 
 # Libraries accept compatible releases; the default catalog pins repository tests.
 catalogs:
+  # State store v9 requires Effect 4.2. Keep the UI on its supported 4.1 line.
+  deployment:
+    "@alchemy.run/cloudflare": 2.0.0-beta.88
+    "@effect/platform-node": 4.2.1
+    "@effect/sql-pg": 4.2.1
+    alchemy: 2.0.0-beta.88
+    effect: 4.2.1
   peers:
     "@effect/platform-browser": ^4.1.1
     "@effect/platform-node": ^4.1.1
