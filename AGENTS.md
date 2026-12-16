@@ -42,7 +42,7 @@ with `pnpm exec playwright install chromium`. Stress tests are opt-in with
   generates `llms.txt`, `llms-full.txt`, and Markdown page variants into `dist/`.
 - `scripts/`: documentation and package checks.
 - `.github/workflows/`: CI, docs deployment, and Changesets releases;
-  `alchemy.run.ts` defines the Cloudflare documentation site.
+  `infra/docs/alchemy.run.ts` defines the Cloudflare documentation site.
 
 ## Conventions and boundaries
 

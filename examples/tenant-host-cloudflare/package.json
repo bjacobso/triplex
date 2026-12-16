@@ -21,6 +21,8 @@
     "@alchemy.run/cloudflare": "catalog:",
     "@cloudflare/vitest-plugin": "catalog:",
     "@cloudflare/workers-types": "catalog:",
+    "@effect/platform-node": "catalog:",
+    "@effect/sql-pg": "catalog:",
     "@types/node": "catalog:",
     "alchemy": "catalog:",
     "tsdown": "catalog:",

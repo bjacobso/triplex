@@ -15,6 +15,7 @@ export default Alchemy.Stack(
       ...(stage === "prod" ? { domain: "triplex.build" } : {}),
       // The docs plus the static playground. Alchemy passes the command without a shell,
       // so chaining belongs in the package script, not here.
+      cwd: "../..",
       command: "pnpm site:build",
       outdir: "dist",
       workersDev: true,
