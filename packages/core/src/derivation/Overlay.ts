@@ -173,8 +173,14 @@ export const evaluateOverlay = (
     ].filter(
       (boundary): boundary is number => boundary !== undefined && boundary > options.basis.validAt,
     );
-    const nextTemporalBoundary =
-      temporalBoundaries.length === 0 ? undefined : Math.min(...temporalBoundaries);
+    // A currently invisible base fact can start later, even under negation.
+    // Keep its conservative wake alongside the hypothetical intervals.
+    let nextTemporalBoundary = (yield* triples.dependencyState([...attributes], options.basis))
+      .nextTemporalBoundary;
+    for (const edge of temporalBoundaries) {
+      if (nextTemporalBoundary === undefined || edge < nextTemporalBoundary)
+        nextTemporalBoundary = edge;
+    }
     // Hypothetical sensitive values are sealed before they reach the in-memory
     // indexes, so they compare exactly like committed ones. Their identity
     // commits to the blind token, never to plaintext or randomized ciphertext.
