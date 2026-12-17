@@ -1,4 +1,5 @@
 import { datalogTimeConformanceCases } from "./datalogTimeCases.js";
+import { worldCase } from "./worldCases.js";
 /**
  * Shared backend test helpers for Triplex.
  *
@@ -125,6 +126,7 @@ export const triplesConformanceCases: readonly ConformanceCase[] = [
   },
   ...commitValidatorConformanceCases,
   ...datalogTimeConformanceCases,
+  worldCase,
   {
     name: "entity-prefix feeds are the ordered complete subsequence of the global journal",
     run: Effect.gen(function* () {
@@ -341,12 +343,14 @@ export const triplesConformanceCases: readonly ConformanceCase[] = [
           ).length === 1,
         "concurrent attribute-value replacement must permit exactly one winner",
       );
+      const prior = yield* t.currentPosition();
       const insertions = yield* Effect.all(
         [1, 2].map((n) =>
           t
             .transact(
               [{ op: "assert", entityId: home, attribute: ":conf/once", value: number(n) }],
               {
+                commandId: "conf:once:" + n,
                 preconditions: [
                   { _tag: "AttributeAbsent", entityId: home, attribute: ":conf/once" },
                 ],
@@ -360,6 +364,17 @@ export const triplesConformanceCases: readonly ConformanceCase[] = [
         insertions.filter((r) => r._tag === "Success").length === 1,
         "attribute-absent insertion must permit exactly one winner",
       );
+      const journal = (yield* t.transactions({ after: prior })).transactions;
+      yield* check(journal.length === 1, "only the winning insert may reach the journal");
+      for (const [i, result] of insertions.entries()) {
+        const receipt = yield* t.transactionByCommand("conf:once:" + (i + 1));
+        yield* check(
+          result._tag === "Success"
+            ? receipt?.txId === result.success.txId && journal[0]?.txId === receipt.txId
+            : result.failure instanceof TransactionConflictError && receipt === null,
+          "absence race must leave exactly the winning receipt",
+        );
+      }
       yield* t.assert({ entityId: home, attribute: ":conf/json", value: json({ a: 1, b: 2 }) });
       yield* t.transact([], {
         preconditions: [

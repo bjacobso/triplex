@@ -7,6 +7,7 @@
 import { Effect, Layer } from "effect";
 import {
   CommitRejectedError,
+  CommandAlreadyCommittedError,
   CommitValidation,
   ConstraintViolationError,
   EntityId,
@@ -179,8 +180,15 @@ export const commitValidatorConformanceCases = [
         idempotencyKey: "next",
         payload: { task: "next" },
       });
+      const commandId = "conf:cv:outgoing";
+      const prior = yield* t.currentPosition();
       const inspect = CommitValidation.make("conf.entries", (commit) =>
         Effect.gen(function* () {
+          yield* check(
+            commit.transaction.commandId === commandId &&
+              commit.transaction.basisPosition === prior,
+            "wrong attempted command",
+          );
           const before = yield* commit.before.operationalEntry(incoming.id);
           const after = yield* commit.after.operationalEntry(incoming.id);
           yield* check(
@@ -222,6 +230,7 @@ export const commitValidatorConformanceCases = [
       );
       const error = yield* t
         .transact([Inbox.acknowledge(incoming.id), outgoing, appendedInbox], {
+          commandId,
           validate: [inspect],
         })
         .pipe(Effect.flip);
@@ -245,9 +254,15 @@ export const commitValidatorConformanceCases = [
         (yield* t.operationalEntry(Inbox.id(scope, "next"))) === null,
         "rejection must remove appended inbox entries",
       );
+      yield* check(
+        (yield* t.transactionByCommand(commandId)) === null &&
+          (yield* t.currentPosition()) === prior,
+        "rejected work claimed a receipt or position",
+      );
       const accepted = yield* t.transact(
         [Inbox.acknowledge(incoming.id), outgoing, appendedInbox],
         {
+          commandId,
           validate: [
             CommitValidation.make("conf.entries.accept", (commit) =>
               inspect.validate(commit).pipe(Effect.asVoid),
@@ -262,6 +277,13 @@ export const commitValidatorConformanceCases = [
       yield* check(
         (yield* t.operationalEntry(Outbox.id(scope, "outgoing")))?.txId === accepted.txId,
         "accepted outgoing entry must match the after-view",
+      );
+      const duplicate = yield* Effect.flip(t.transact([], { commandId }));
+      yield* check(
+        duplicate instanceof CommandAlreadyCommittedError &&
+          duplicate.transactionId === accepted.txId &&
+          (yield* t.currentPosition()) === accepted.position,
+        "duplicate must identify the accepted retry",
       );
       // The full conformance suite also checks global pending counts.
       yield* t.transact([
