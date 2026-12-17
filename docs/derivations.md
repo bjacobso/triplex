@@ -187,6 +187,34 @@ variants expire when their Effect scope closes. Keep the store open and the same
 service installed for their lifetime. A view holds no backend transaction and confers no
 write authority. It cannot be serialized or reopened against a different database.
 
+## Simulating alternatives
+
+Use a scenario for one fixed-attribute derivation. Each edit or time step returns a child.
+Reuse the parent to try a different sequence. The impact compares against the original
+facts at the child's valid instant, so advancing time alone produces no hypothetical diff.
+
+```ts check
+import { Effect } from "effect";
+import { Simulation, type Definition, type World } from "@triplex-build/triplex/derivation";
+import type { TripleInput } from "@triplex-build/triplex";
+
+const compare = (world: World.View, rule: Definition, input: TripleInput, until: number) =>
+  Effect.gen(function* () {
+    const base = yield* Simulation.start(world, rule);
+    const child = yield* base.edit({ assertions: [input] });
+    const atEnd = yield* child.advanceTo(until);
+    const frames = yield* Simulation.replay(child, until);
+    return { impact: atEnd.impact, frames };
+  });
+void compare;
+```
+
+Edits accept public assertions starting at or after the current instant and retractions
+of visible base facts. Give temporary assertions an end time to expire them. Rewind by
+forking an earlier view. Replay visits conservative dependency boundaries and the endpoint,
+with a default limit of 1,000 steps. Each step rebuilds an in-memory overlay. No background
+handler runs, no command is reserved and no changes can be merged automatically.
+
 ## Host boundary
 
 Triplex provides fact history, Datalog, config identity, candidate provenance, freshness, temporal
