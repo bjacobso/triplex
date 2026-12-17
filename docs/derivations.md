@@ -215,6 +215,62 @@ forking an earlier view. Replay visits conservative dependency boundaries and th
 with a default limit of 1,000 steps. Each step rebuilds an in-memory overlay. No background
 handler runs, no command is reserved and no changes can be merged automatically.
 
+## Experimental policy evaluation
+
+Use `Policy.define` to describe a population, boolean conditions and ordered requirement
+cases. Each query projects only `?subject`. Every matching subject gets one code per
+requirement. The first case whose conditions all match wins. Conditions cannot reference
+requirements. A condition means membership in a complete query result. If a scalar can be
+missing, define a separate presence condition and handle that case first.
+
+```ts check
+import { Effect } from "effect";
+import { boolean, EntityId } from "@triplex-build/triplex";
+import { Policy, type World } from "@triplex-build/triplex/derivation";
+
+const review = (view: World.View) =>
+  Effect.gen(function* () {
+    const policy = yield* Policy.define({
+      configSnapshot: view.configSnapshot,
+      subjects: { find: ["?subject"], where: [["?subject", ":group/size", "?n"]] },
+      conditions: {
+        large: {
+          find: ["?subject"],
+          where: [
+            ["?subject", ":group/size", "?n"],
+            [">", "?n", 10],
+          ],
+        },
+        waived: { find: ["?subject"], where: [["?subject", ":group/waiver", true]] },
+      },
+      requirements: [
+        {
+          key: "review",
+          cases: [{ when: { large: true, waived: false }, code: "REVIEW" }],
+          otherwise: "CLEAR",
+        },
+      ],
+    });
+    const baseline = yield* policy.evaluate(view);
+    const proposed = yield* policy.evaluate(view, [
+      { entityId: EntityId.make("group:G"), attribute: ":group/waiver", value: boolean(true) },
+    ]);
+    return { baseline, proposed };
+  });
+void review;
+```
+
+Compare decisions by subject and requirement within one scope. The report records the
+policy content ID, snapshot, basis, next known boundary and whether assertions were supplied.
+Evidence names each condition considered through the winning case. A null revision records
+absence at this cut. It does not protect a later write against concurrent insertions.
+
+Use trusted, typed definitions and a store scoped to the authorized population. The host
+selects the release and installs sensitivity declarations. Dynamic attributes and declared
+sensitive inputs are rejected. This read-only prototype evaluates complete relations,
+supports hypothetical assertions and leaves publication, durable results and task creation
+to future work.
+
 ## Host boundary
 
 Triplex provides fact history, Datalog, config identity, candidate provenance, freshness, temporal
