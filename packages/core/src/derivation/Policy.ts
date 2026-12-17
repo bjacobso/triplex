@@ -164,13 +164,11 @@ export const define = (source: Input) =>
               code: req.cases[index]?.code ?? req.otherwise,
               matchedCase: index < 0 ? null : index,
               subjectRevision: domain.get(subject)!,
-              evidence: [...consulted]
-                .sort()
-                .map((condition) => ({
-                  condition,
-                  definition: conditions.get(condition)!.id,
-                  revision: matches.get(condition)!.get(subject) ?? null,
-                })),
+              evidence: [...consulted].sort().map((condition) => ({
+                condition,
+                definition: conditions.get(condition)!.id,
+                revision: matches.get(condition)!.get(subject) ?? null,
+              })),
             });
           }
         }
