@@ -105,7 +105,8 @@ export const replay = (from: Scenario, until: number, maxSteps = 1000) =>
     while (frames.length < maxSteps) {
       const edge = current.result.nextTemporalBoundary;
       const next = edge === undefined ? until : Math.min(edge, until);
-      if (next !== until && next <= current.result.basis.validAt)
+      const previous = current.result.basis.validAt;
+      if (previous === undefined || (next !== until && next <= previous))
         return yield* invalid("Temporal boundary did not advance");
       current = yield* current.advanceTo(next);
       frames.push(current);
