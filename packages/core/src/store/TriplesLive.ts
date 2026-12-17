@@ -12,7 +12,7 @@ import { assertQueryBasis, queryBasisForView, resolveQueryBasis } from "../datal
  * The same service owns storage mutations and query execution.
  */
 
-import { checkCheapPreconditions } from "./cheapPreconditions.js";
+import { commandAlreadyCommitted, validateCommand, planChecks } from "./transactionPlan.js";
 import { Effect, Layer, Option } from "effect";
 import {
   Triples,
@@ -34,7 +34,7 @@ import type {
   TripleRow,
   TransactOp,
 } from "../Triple.js";
-import { queryToPattern, validateTransactionIntervals } from "../Triple.js";
+import { queryToPattern } from "../Triple.js";
 import { decodeSealedEnvelope, encodeSealedEnvelope } from "../Value.js";
 import type { DatalogQuery, WrappedQuery } from "../datalog/types.js";
 import { validateDatalogQuery, validateWrappedQuery } from "../datalog/validation.js";
@@ -52,14 +52,8 @@ import {
   OperationalEntryConflictError,
 } from "../errors/index.js";
 import { unsafe } from "../Branded.js";
-import * as Constraint from "../Constraint.js";
 import { TripleStoreRuntime } from "./TripleStoreRuntime.js";
-import {
-  entityStatePreconditions,
-  invalidCommandId,
-  livePreconditionIds,
-  validatePreconditions,
-} from "./transactionMetadata.js";
+
 import {
   journalAppend,
   referencedFactIds,
@@ -70,7 +64,6 @@ import {
 import {
   isJournalSuppressed,
   isSystemWriteAuthorized,
-  reservedAssertError,
   reservedPatternError,
   reservedWriteError,
 } from "./systemNamespace.js";
@@ -319,35 +312,10 @@ export const TriplesLive = Layer.effect(
       adapter
         .withTransaction(
           Effect.gen(function* () {
-            yield* validateTransactionIntervals(operations);
-            if (!isSystemWriteAuthorized(meta)) {
-              const reserved = reservedAssertError(operations);
-              if (reserved) return yield* Effect.fail(reserved);
-            }
-            const invalidCondition = validatePreconditions(operations, meta);
-            if (invalidCondition) {
-              return yield* Effect.fail(
-                new WriteError({
-                  message: `Transaction precondition ${invalidCondition} must have a matching retract operation`,
-                }),
-              );
-            }
-            if (invalidCommandId(meta) !== undefined) {
-              return yield* Effect.fail(
-                new WriteError({
-                  message: "Command ID must contain between 1 and 1024 characters",
-                }),
-              );
-            }
+            yield* validateCommand(operations, meta);
             const txId = yield* nextTxId;
             const timestamp = yield* now;
             const position = yield* adapter.nextCommitPosition();
-            const commandAlreadyCommitted = (commandId: string, original: string) =>
-              new CommandAlreadyCommittedError({
-                commandId,
-                transactionId: unsafe.transactionId(original),
-                message: `Command ${commandId} already committed as ${original}`,
-              });
             if (meta?.commandId !== undefined) {
               // Fast path; the unique command ID on the journal row decides races.
               const original = yield* adapter.transactionEntryByCommand(meta.commandId);
@@ -356,85 +324,28 @@ export const TriplesLive = Layer.effect(
               }
             }
             const actor = meta?.actor;
-            const preconditionIds = livePreconditionIds(meta);
-
-            for (const id of preconditionIds) {
-              const current = yield* adapter.getById(id);
-              if (current === null || current.retracted_at !== null) {
-                return yield* new TransactionConflictError({
-                  tripleId: unsafe.tripleId(id),
-                  message: `Expected live triple ${id}, but another transaction changed it`,
-                });
-              }
-            }
-
-            yield* checkCheapPreconditions(meta, (entityId, attribute, limit) =>
-              adapter
-                .livePreconditionFacts(entityId, attribute, limit)
-                .pipe(Effect.map((rows) => rows.map((row) => rowToTriple(row).value))),
-            );
-
-            for (const condition of entityStatePreconditions(meta)) {
-              const actual = (yield* adapter.getByEntity(condition.entityId))
-                .map((row) => row.id)
-                .sort();
-              const expected = [...condition.tripleIds].sort();
-              if (
-                actual.length !== expected.length ||
-                actual.some((id, index) => id !== expected[index])
-              ) {
-                return yield* Effect.fail(
-                  new TransactionConflictError({
-                    entityId: condition.entityId,
-                    message: `Expected entity ${condition.entityId} to have the observed fact set, but another transaction changed it`,
-                  }),
-                );
-              }
-            }
-
-            let enforce: Effect.Effect<void, WriteError | ConstraintViolationError> = Effect.void;
-            if (meta?.enforce !== undefined) {
-              const constraints = meta.enforce.constraints;
-              const current = yield* Constraint.loadRelevantFacts(constraints, operations, {
-                byEntityType: (entityType) =>
-                  adapter.query({ entityType }).pipe(Effect.map((rows) => rows.map(rowToTriple))),
-                byEntities: (entityIds) =>
-                  adapter
-                    .getByEntities(entityIds)
-                    .pipe(
-                      Effect.map((rows) =>
-                        entityIds.flatMap((entityId) =>
-                          (rows.get(entityId) ?? []).map(rowToTriple),
-                        ),
-                      ),
+            const { preconditionIds, enforce } = yield* planChecks(operations, meta, timestamp, {
+              live: (id) =>
+                adapter
+                  .getById(id)
+                  .pipe(Effect.map((row) => row !== null && row.retracted_at === null)),
+              entityIds: (entity) =>
+                adapter.getByEntity(entity).pipe(Effect.map((rows) => rows.map((row) => row.id))),
+              liveValues: (entityId, attribute, limit) =>
+                adapter
+                  .livePreconditionFacts(entityId, attribute, limit)
+                  .pipe(Effect.map((rows) => rows.map((row) => rowToTriple(row).value))),
+              byEntityType: (entityType) =>
+                adapter.query({ entityType }).pipe(Effect.map((rows) => rows.map(rowToTriple))),
+              byEntities: (entityIds) =>
+                adapter
+                  .getByEntities(entityIds)
+                  .pipe(
+                    Effect.map((rows) =>
+                      entityIds.flatMap((entityId) => (rows.get(entityId) ?? []).map(rowToTriple)),
                     ),
-              });
-              enforce = Effect.gen(function* () {
-                const violations = yield* Constraint.newlyViolated(
-                  current,
-                  operations,
-                  constraints,
-                  timestamp,
-                ).pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new WriteError({
-                        message: `Constraint evaluation failed: ${cause.message}`,
-                        cause,
-                      }),
                   ),
-                );
-                if (violations.length > 0) {
-                  return yield* Effect.fail(
-                    new ConstraintViolationError({
-                      violations,
-                      message: Constraint.describeViolations(violations),
-                    }),
-                  );
-                }
-              });
-            }
-
+            });
             const triples: Triple[] = [];
             const changes: import("./Triples.js").TransactionChange[] = [];
             let retractedCount = 0;
