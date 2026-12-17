@@ -154,6 +154,39 @@ An assertion without `validFrom` begins at the overlay's `validAt`. Retractions 
 visible at that basis. Duplicate, missing, irrelevant, dynamic-attribute, or transaction-binding
 operations fail explicitly rather than producing an incomplete preview.
 
+## Pinned worlds
+
+`World.capture` binds a read-only view to one supplied store, a recorded position, an
+explicit valid instant and a host-selected configuration snapshot ID. Resolve the release
+before capture. The ID checks definition compatibility and does not load the release.
+Omitting the position captures the current head once. A zero position selects the empty cut.
+
+```ts check
+import { Effect } from "effect";
+import { Triples } from "@triplex-build/triplex";
+import { World, type Definition } from "@triplex-build/triplex/derivation";
+
+const compareTimes = (rule: Definition) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const store = yield* Triples;
+      const view = yield* World.capture(store, {
+        configSnapshot: rule.configSnapshot,
+        validAt: 100,
+      });
+      const later = yield* view.at(200);
+      return [yield* view.evaluate(rule), yield* later.evaluate(rule)];
+    }),
+  );
+void compareTimes;
+```
+
+Use `entity`, `match` and `queryAll` for point reads at the same basis. Passing an overlay
+as the second argument to `evaluate` affects only that evaluation. The view and all time
+variants expire when their Effect scope closes. Keep the store open and the same sensitivity
+service installed for their lifetime. A view holds no backend transaction and confers no
+write authority. It cannot be serialized or reopened against a different database.
+
 ## Host boundary
 
 Triplex provides fact history, Datalog, config identity, candidate provenance, freshness, temporal
