@@ -7,6 +7,20 @@ browser-safe and independent of backends; drivers and Node platform adapters are
 peers imported only by the owning backend subpath or bin. The dashboard ships as prebuilt
 assets, without UI runtime dependencies in the published manifest.
 
+### World modules
+
+Use one Triplex store and one recorded history. A host resolves the immutable
+configuration release and captures a scoped world. Policy reads that world,
+and simulation branches from it without committing edits. Both consume the
+same derivation semantics. Forma authors data for these modules. Loading the
+prelude requires no database and grants no authority to execute commands.
+
+The current policy experiment treats absence from a complete relation as false.
+For evidence-based workflows, distinguish unknown, expired and rejected evidence
+before mapping results to work. Keep approvals, citations and reconciliation
+above storage, with dispatch and external effects in the host. These are design
+constraints for future modules, not guarantees of the current policy API.
+
 The storage-independent data model and backend implementations retain this module graph:
 
 - `@triplex-build/triplex` owns triples, typed values, Effect service contracts, the in-memory ordered-KV

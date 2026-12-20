@@ -3,6 +3,7 @@ import {
   chmodSync,
   cpSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -102,8 +103,19 @@ console.log("Assembled one Triplex package with isolated subpaths and dashboard 
 // Stage only the consumer manifest. Build-only workspace dependencies must never
 // become registry dependencies or leak into the packed manifest.
 const publish = join(root, "packages/triplex/publish");
+// Forma loads a prelude into a shared scope where module exports are invalid.
+const formaModule = readFileSync(
+  join(root, "packages/triplex", manifest.forma.exports["."]),
+  "utf8",
+);
+const prelude = formaModule.replace(/^\(export\s+[^()]+\)\n/m, "");
+if (prelude === formaModule) throw new Error("Expected a Forma export declaration");
+const preludePath = join(root, "packages/triplex", manifest.forma.prelude);
+mkdirSync(dirname(preludePath), { recursive: true });
+writeFileSync(preludePath, prelude);
 rmSync(publish, { recursive: true, force: true });
 cpSync(output, join(publish, "dist"), { recursive: true });
+cpSync(join(root, "packages/triplex/forma"), join(publish, "forma"), { recursive: true });
 for (const file of ["README.md", "LICENSE"])
   cpSync(join(root, "packages/triplex", file), join(publish, file));
 const {

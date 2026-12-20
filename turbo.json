@@ -32,6 +32,7 @@
     "@triplex-build/triplex#build": {
       "dependsOn": ["^build"],
       "inputs": [
+        "forma/**",
         "package.json",
         "README.md",
         "LICENSE",

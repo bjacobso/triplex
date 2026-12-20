@@ -67,9 +67,21 @@ try {
   }
   for (const name of optionalDrivers)
     assert.equal(manifest.peerDependenciesMeta[name].optional, true);
+  const modulePath = "./forma/triplex.lisp";
+  const prelude = "./dist/forma/prelude.lisp";
+  assert.deepEqual(manifest.forma, { exports: { ".": modulePath }, prelude });
+  const source = "package/" + modulePath.slice(2);
+  assert.equal(
+    run("tar", ["-xOzf", tarball, source]),
+    readFileSync(join(root, "packages/triplex", modulePath), "utf8"),
+  );
+  const shared = run("tar", ["-xOzf", tarball, "package/" + prelude.slice(2)]);
+  assert.doesNotMatch(shared, /\(export\s/);
+  assert.match(shared, /\(define triplex-requirement /);
   for (const file of entries) {
     assert.ok(
       ["package/package.json", "package/README.md", "package/LICENSE"].includes(file) ||
+        file === source ||
         file.startsWith("package/dist/"),
       file,
     );
@@ -82,6 +94,31 @@ try {
   const dependencies = { "@triplex-build/triplex": `file:${tarball}`, effect: "4.1.1" };
   write("package.json", JSON.stringify({ private: true, type: "module", dependencies }));
   install();
+  if (process.env.FORMA_BIN) {
+    const cli = process.env.FORMA_BIN;
+    write(
+      "package.json",
+      JSON.stringify({
+        name: "triplex-consumer",
+        version: "1.0.0",
+        private: true,
+        type: "module",
+        dependencies,
+        forma: { exports: { ".": "./consumer-test.lisp" } },
+      }),
+    );
+    write(
+      "consumer-test.lisp",
+      readFileSync(join(root, "scripts/forma/consumer-test.lisp"), "utf8"),
+    );
+    const check = (file) => run(cli, ["test", file, "--package", manifest.name], consumer);
+    check("consumer-test.lisp");
+    write("standalone.lisp", '(triplex-case "approved" true "allow")');
+    check("standalone.lisp");
+    write("standalone.lisp", '(triplex-case "approved" 1 "allow")');
+    assert.throws(() => check("standalone.lisp"), /type-mismatch/);
+    console.log("PASS: Forma module imports and standalone prelude type checking.");
+  }
   write(
     "isolation.mjs",
     `import assert from 'node:assert/strict';
