@@ -26,6 +26,7 @@
     "triplex": "./dist/bin.js"
   },
   "files": [
+    "forma/triplex.lisp",
     "dist",
     "LICENSE",
     "README.md"
@@ -213,5 +214,11 @@
   },
   "engines": {
     "node": ">=22.19.0"
+  },
+  "forma": {
+    "exports": {
+      ".": "./forma/triplex.lisp"
+    },
+    "prelude": "./dist/forma/prelude.lisp"
   }
 }

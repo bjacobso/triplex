@@ -383,6 +383,26 @@ hypothetical facts without mutating the source store or journal.
 - [Compliance host demo](https://github.com/bjacobso/triplex/blob/main/examples/compliance-host) — config, facts, feed catch-up, reconciliation,
   hypothetical planning, and expiry-driven reopening in one standalone scenario
 
+## Forma authoring (experimental)
+
+Forma discovers the module and prelude through the installed package's
+`package.json` under `forma`. Use explicit imports in modules, including tests
+that import `forma:test`. For standalone files without imports, the Forma test
+runner can load the shared prelude with `forma test file.lisp --package @triplex-build/triplex`.
+
+```lisp
+(import "@triplex-build/triplex" [triplex-capture triplex-replay triplex-case triplex-requirement])
+{:capture (triplex-capture "release-1" 1000 42)
+ :replay (triplex-replay 2000 10)
+ :requirement (triplex-requirement "entry" [(triplex-case "approved" true "allow")] "review")}
+```
+
+These helpers return data. The host passes `capture` to `World.capture(store, capture)`,
+supplies the subject query and named conditions to `Policy.define` with
+`requirements: [requirement]`, and calls `Simulation.replay(scenario, replay.until, replay.maxSteps)`
+on a scenario it has started. The first matching case wins. Triplex still validates
+the release, queries and bounds at runtime. No Forma dependency is required for TypeScript use.
+
 ## Explorer dashboard
 
 Run the standalone Foldkit dashboard to inspect a real browser-local Triplex database:
