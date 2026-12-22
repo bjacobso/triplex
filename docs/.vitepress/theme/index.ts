@@ -8,7 +8,9 @@ import "./home.css";
 import "./blueprint.css";
 import Playground from "./Playground.vue";
 import TriplexExplorer from "./TriplexExplorer.vue";
+import BitemporalPlane from "./BitemporalPlane.vue";
 import DecisionTrace from "./DecisionTrace.vue";
+import EngineShowcase from "./EngineShowcase.vue";
 import StackMap from "./StackMap.vue";
 
 export default {
@@ -30,7 +32,9 @@ export default {
     },
   }),
   enhanceApp({ app }) {
+    app.component("BitemporalPlane", BitemporalPlane);
     app.component("DecisionTrace", DecisionTrace);
+    app.component("EngineShowcase", EngineShowcase);
     app.component("StackMap", StackMap);
     app.component("TriplexPlayground", Playground);
     app.component("TriplexExplorer", TriplexExplorer);

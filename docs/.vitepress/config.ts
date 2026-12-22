@@ -101,7 +101,7 @@ export default defineConfig({
   title: "Triplex",
   titleTemplate: ":title · Triplex",
   description:
-    "The database that remembers why: an embedded fact database for TypeScript back-office systems, built on Effect.",
+    "An embedded bitemporal fact and knowledge engine for TypeScript and Effect. Two clocks, content-addressed rules, backend-independent Datalog, cryptographic provenance, and blind-indexed sensitive values in one store.",
   cleanUrls: true,
   // Snippet outputs are included into pages, never published as pages themselves.
   srcExclude: ["snippets/**"],
