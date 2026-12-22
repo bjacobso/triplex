@@ -1,7 +1,8 @@
 import { defineConfig } from "tsdown";
 
 export default defineConfig({
-  entry: ["src/**/*.ts"],
+  // src/experimental holds test-only spikes; keep them out of dist and the tarball.
+  entry: ["src/**/*.ts", "!src/experimental/**"],
   format: "esm",
   target: "esnext",
   unbundle: true,
